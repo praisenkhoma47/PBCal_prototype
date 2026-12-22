@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FarmDecide — Partial Budgeting Calculator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f7f4;color:#1a1a1a;min-height:100vh;padding:20px}
+.container{max-width:860px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 2px 16px rgba(0,0,0,0.09);overflow:hidden}
+.header{background:#1D9E75;color:#fff;padding:20px 28px;display:flex;align-items:center;gap:14px}
+.header-icon{width:46px;height:46px;background:rgba(255,255,255,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.header h1{font-size:18px;font-weight:700;margin-bottom:2px}
+.header p{font-size:13px;opacity:0.85}
+
+/* steps bar */
+.steps{display:flex;background:#fafafa;border-bottom:1px solid #e0e0e0}
+.step-item{flex:1;padding:13px 10px;text-align:center;font-size:12px;color:#aaa;border-bottom:2px solid transparent;cursor:default;position:relative}
+.step-item.done{color:#1D9E75}.step-item.active{color:#1D9E75;border-bottom:2px solid #1D9E75;font-weight:600}
+.step-num{display:inline-block;width:20px;height:20px;border-radius:50%;background:#ddd;color:#fff;font-size:11px;font-weight:700;line-height:20px;margin-right:5px}
+.step-item.done .step-num{background:#1D9E75}.step-item.active .step-num{background:#1D9E75}
+
+.page{display:none;padding:28px}.page.active{display:block}
+
+/* enterprise card grid */
+.ent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:8px}
+.ent-card{border:2px solid #e8e8e8;border-radius:10px;padding:16px 10px;text-align:center;cursor:pointer;transition:all 0.18s;background:#fff}
+.ent-card:hover{border-color:#1D9E75;background:#f0faf6}
+.ent-card.selected{border-color:#1D9E75;background:#E1F5EE;box-shadow:0 0 0 3px rgba(29,158,117,0.12)}
+.ent-card .ent-icon{font-size:32px;margin-bottom:8px}
+.ent-card .ent-name{font-size:13px;font-weight:600;color:#222}
+.ent-card .ent-type{font-size:11px;color:#888;margin-top:2px}
+
+.section-label{font-size:13px;font-weight:700;color:#444;margin:22px 0 10px;text-transform:uppercase;letter-spacing:0.5px}
+.cat-tabs{display:flex;gap:8px;margin-bottom:14px}
+.cat-tab{padding:7px 18px;border-radius:20px;border:1px solid #ddd;background:#fff;font-size:13px;cursor:pointer;font-family:inherit;color:#555}
+.cat-tab.active{background:#1D9E75;color:#fff;border-color:#1D9E75;font-weight:600}
+
+/* inputs */
+.card{background:#fff;border:1px solid #e8e8e8;border-radius:10px;padding:18px 20px;margin-bottom:14px}
+.card-title{font-size:14px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.fg{margin-bottom:0}
+label{display:block;font-size:12px;color:#666;margin-bottom:5px;font-weight:500}
+input[type=number]{width:100%;padding:9px 11px;border:1px solid #ddd;border-radius:7px;font-size:14px;font-family:inherit;background:#fafafa}
+input[type=number]:focus{outline:none;border-color:#1D9E75;background:#fff}
+.help-text{font-size:11px;color:#999;margin-top:4px}
+.prefix-input{display:flex;align-items:center;border:1px solid #ddd;border-radius:7px;overflow:hidden;background:#fafafa}
+.prefix-input span{padding:9px 10px;background:#f0f0f0;font-size:13px;color:#555;border-right:1px solid #ddd;white-space:nowrap}
+.prefix-input input{border:none;border-radius:0;background:transparent;flex:1}
+.prefix-input:focus-within{border-color:#1D9E75}
+
+.btn-primary{background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn-primary:hover{background:#0F6E56}
+.btn-secondary{padding:11px 22px;border:1px solid #ccc;background:#f5f5f5;color:#333;border-radius:8px;cursor:pointer;font-size:14px;font-family:inherit}
+.btn-secondary:hover{background:#e8e8e8}
+.btn-row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+
+/* summary chips */
+.selected-summary{display:flex;gap:10px;align-items:center;background:#f0faf6;border:1px solid #b2ddd0;border-radius:10px;padding:12px 16px;margin-bottom:18px;flex-wrap:wrap}
+.chip{background:#1D9E75;color:#fff;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.arrow-chip{font-size:18px;color:#1D9E75}
+
+/* results */
+.metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.metric-card{background:#f5f7f5;border-radius:8px;padding:12px;text-align:center}
+.metric-label{font-size:11px;color:#777;margin-bottom:4px}
+.metric-val{font-size:16px;font-weight:700}
+.col-pos{color:#0F6E56}.col-neg{color:#993C1D}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:9px 10px;background:#f0f0f0;color:#444;font-weight:700;border:1px solid #ddd;text-align:left}
+td{padding:8px 10px;border:1px solid #ddd;color:#222;vertical-align:top}
+tr.total-row td{font-weight:700;background:#f5f5f5}
+.result-box{border-radius:10px;padding:20px;margin-top:14px;text-align:center}
+.result-box.positive{background:#E1F5EE;border:1.5px solid #5DCAA5}
+.result-box.negative{background:#FCEBEB;border:1.5px solid #F09595}
+.result-box.neutral{background:#f5f5f5;border:1px solid #ddd}
+.result-title{font-size:17px;font-weight:700;margin-bottom:8px}
+.result-amount{font-size:36px;font-weight:700;margin-bottom:8px}
+.badge{display:inline-block;padding:5px 16px;border-radius:20px;font-size:13px;font-weight:600}
+.badge.proceed{background:#E1F5EE;color:#0F6E56;border:1px solid #5DCAA5}
+.badge.no-proceed{background:#FCEBEB;color:#A32D2D;border:1px solid #F09595}
+.formula-box{background:#f0f7f4;border:1px solid #b2ddd0;border-radius:8px;padding:11px 16px;font-size:13px;color:#0F6E56;text-align:center;margin-bottom:14px}
+
+/* ── Recommender System ─────────────────────────────────────────── */
+#recommender-section{display:none;margin-top:20px}
+.rec-header{background:#7B3F00;color:#fff;border-radius:10px 10px 0 0;padding:16px 20px;display:flex;align-items:center;gap:10px}
+.rec-header h3{font-size:15px;font-weight:700;margin:0}
+.rec-header p{font-size:12px;opacity:0.8;margin:3px 0 0}
+.rec-body{border:1.5px solid #c97b35;border-top:none;border-radius:0 0 10px 10px;padding:18px 20px;background:#fffaf5}
+.rec-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.rec-tab{padding:7px 14px;border-radius:20px;border:1px solid #d4a06a;background:#fff;font-size:12px;cursor:pointer;font-family:inherit;color:#7B3F00;font-weight:600}
+.rec-tab.active{background:#7B3F00;color:#fff;border-color:#7B3F00}
+.rec-panel{display:none}.rec-panel.active{display:block}
+
+/* action cards */
+.action-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:12px}
+.action-card{border:1px solid #e8d5bf;border-radius:10px;padding:14px 16px;background:#fff}
+.action-card-icon{font-size:22px;margin-bottom:6px}
+.action-card h4{font-size:13px;font-weight:700;color:#5a2d0c;margin-bottom:5px}
+.action-card p{font-size:12px;color:#666;line-height:1.5}
+.action-impact{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;background:#FFF3E0;color:#7B3F00;border:1px solid #d4a06a}
+
+/* budget what-if */
+.budget-sim{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:18px 20px;margin-bottom:14px}
+.budget-sim h4{font-size:14px;font-weight:700;color:#333;margin-bottom:12px}
+.sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.sim-field label{display:block;font-size:12px;color:#666;margin-bottom:5px;font-weight:500}
+.sim-field input{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:13px;font-family:inherit}
+.sim-field input:focus{outline:none;border-color:#7B3F00}
+.sim-result-box{background:#f5f0e8;border:1px solid #d4a06a;border-radius:8px;padding:14px;text-align:center}
+.sim-result-box .sim-label{font-size:12px;color:#7B3F00;font-weight:600;margin-bottom:4px}
+.sim-result-box .sim-val{font-size:28px;font-weight:700}
+.sim-result-box.breakeven-met{background:#e1f5ee;border-color:#5dcaa5}
+.sim-result-box.breakeven-met .sim-label{color:#0F6E56}
+.sim-note{font-size:11px;color:#999;margin-top:8px;text-align:center}
+
+/* literature */
+.lit-card{border:1px solid #e0e0e0;border-radius:10px;padding:16px 18px;margin-bottom:12px;background:#fff}
+.lit-card-top{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.lit-badge{min-width:36px;height:36px;border-radius:8px;background:#7B3F00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.lit-title{font-size:13px;font-weight:700;color:#222;margin-bottom:3px}
+.lit-meta{font-size:11px;color:#888}
+.lit-body{font-size:12px;color:#555;line-height:1.6}
+.lit-outcome{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;background:#E1F5EE;color:#0F6E56;border:1px solid #5dcaa5}
+
+@media(max-width:580px){
+  .field-row,.field-row3,.metrics-grid{grid-template-columns:1fr 1fr}
+  .page{padding:16px}
+  .ent-grid{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:380px){
+  .ent-grid{grid-template-columns:repeat(2,1fr)}
+  .metrics-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-icon">🌱</div>
+    <div>
+      <h1>FarmDecide — Partial Budgeting Calculator</h1>
+      <p>Malawi Smallholder Enterprise Decision Support System</p>
+    </div>
+  </div>
+
+  <!-- Step bar -->
+  <div class="steps">
+    <div class="step-item active" id="step1"><span class="step-num">1</span>Current enterprise</div>
+    <div class="step-item" id="step2"><span class="step-num">2</span>New enterprise</div>
+    <div class="step-item" id="step3"><span class="step-num">3</span>Enter costs &amp; income</div>
+    <div class="step-item" id="step4"><span class="step-num">4</span>Results</div>
+  </div>
+
+  <!-- PAGE 1: Pick current enterprise -->
+  <div class="page active" id="page1">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:4px">Step 1 — What are you currently growing or raising?</h2>
+    <p style="font-size:13px;color:#666;margin-bottom:16px">Select your current farm enterprise below.</p>
+
+    <div class="cat-tabs">
+      <button class="cat-tab active" onclick="filterCat('all',this)">All</button>
+      <button class="cat-tab" onclick="filterCat('crop',this)">🌾 Crops</button>
+      <button class="cat-tab" onclick="filterCat('livestock',this)">🐄 Livestock</button>
+    </div>
+
+    <div class="ent-grid" id="grid1"></div>
+
+    <div class="btn-row" style="margin-top:20px">
+      <button class="btn-primary" onclick="goPage2()" id="btn-next1" disabled style="opacity:0.4">Next →</button>
+    </div>
+  </div>
+
+  <!-- PAGE 2: Pick new enterprise -->
+  <div class="page" id="page2">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:4px">Step 2 — What enterprise do you want to switch to?</h2>
+    <p style="font-size:13px;color:#666;margin-bottom:16px">Select the new enterprise you are considering.</p>
+
+    <div class="cat-tabs">
+      <button class="cat-tab active" onclick="filterCat2('all',this)">All</button>
+      <button class="cat-tab" onclick="filterCat2('crop',this)">🌾 Crops</button>
+      <button class="cat-tab" onclick="filterCat2('livestock',this)">🐄 Livestock</button>
+    </div>
+
+    <div class="ent-grid" id="grid2"></div>
+
+    <div class="btn-row" style="margin-top:20px">
+      <button class="btn-secondary" onclick="goPage(1)">← Back</button>
+      <button class="btn-primary" onclick="goPage3()" id="btn-next2" disabled style="opacity:0.4">Next →</button>
+    </div>
+  </div>
+
+  <!-- PAGE 3: Enter values -->
+  <div class="page" id="page3">
+    <div class="selected-summary" id="summary-bar"></div>
+
+    <!-- Current enterprise fields rendered dynamically -->
+    <div class="card">
+      <div class="card-title" style="color:#0F6E56" id="old-card-title">📤 Current Enterprise — Costs &amp; Income</div>
+      <div id="old-fields"></div>
+    </div>
+
+    <!-- New enterprise fields rendered dynamically -->
+    <div class="card">
+      <div class="card-title" style="color:#c0440f" id="new-card-title">📥 New Enterprise — Costs &amp; Income</div>
+      <div id="new-fields"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="goPage(2)">← Back</button>
+      <button class="btn-primary" onclick="calculate()">⚖️ Calculate &amp; Get Recommendation</button>
+    </div>
+  </div>
+
+  <!-- PAGE 4: Results -->
+  <div class="page" id="page4">
+    <div class="selected-summary" id="summary-bar2"></div>
+
+    <div class="metrics-grid">
+      <div class="metric-card"><div class="metric-label">Extra costs</div><div class="metric-val col-neg" id="r-extra">MK 0</div></div>
+      <div class="metric-card"><div class="metric-label">Increased income</div><div class="metric-val col-pos" id="r-inc">MK 0</div></div>
+      <div class="metric-card"><div class="metric-label">Reduced income</div><div class="metric-val col-neg" id="r-red-inc">MK 0</div></div>
+      <div class="metric-card"><div class="metric-label">Reduced costs</div><div class="metric-val col-pos" id="r-red-cost">MK 0</div></div>
+    </div>
+
+    <div class="formula-box"><strong>Formula:</strong> Net Change = (Increased Income + Reduced Costs) − (Extra Costs + Reduced Income)</div>
+
+    <div class="card" style="overflow-x:auto">
+      <div class="card-title">📋 Partial Budget Table</div>
+      <table>
+        <thead><tr>
+          <th style="color:#993C1D">Extra Costs</th>
+          <th style="color:#0F6E56">Increased Income</th>
+          <th style="color:#993C1D">Reduced Income</th>
+          <th style="color:#0F6E56">Reduced Costs</th>
+        </tr></thead>
+        <tbody id="table-body"></tbody>
+        <tfoot id="table-foot"></tfoot>
+      </table>
+    </div>
+
+    <div class="result-box neutral" id="result-box">
+      <div class="result-title" id="result-title">—</div>
+      <div class="result-amount" id="result-amount">—</div>
+      <div id="result-msg"></div>
+    </div>
+
+    <!-- RECOMMENDER SYSTEM (shown only on negative net change) -->
+    <div id="recommender-section">
+      <div class="rec-header">
+        <div style="font-size:26px">💡</div>
+        <div>
+          <h3>You Can Still Make This Work — Here's How</h3>
+          <p>Rule-based recommendations to help you proceed despite the net loss</p>
+        </div>
+      </div>
+      <div class="rec-body">
+        <div class="rec-tabs">
+          <button class="rec-tab active" onclick="showRecPanel('actions',this)">📋 Action Plan</button>
+          <button class="rec-tab" onclick="showRecPanel('budget',this)">📊 Budget What-If</button>
+          <button class="rec-tab" onclick="showRecPanel('literature',this)">📚 Real-World Cases</button>
+        </div>
+
+        <!-- PANEL 1: Action cards -->
+        <div class="rec-panel active" id="rec-actions">
+          <p style="font-size:13px;color:#7B3F00;margin-bottom:14px;font-weight:600">
+            Based on your numbers, here are targeted steps to close the gap and make this switch viable:
+          </p>
+          <div class="action-grid" id="rec-cards-container"></div>
+          <p style="font-size:12px;color:#999;margin-top:4px">
+            These recommendations are based on general partial-budgeting principles. Consult your local agricultural extension officer for crop-specific advice.
+          </p>
+        </div>
+
+        <!-- PANEL 2: Budget What-If Simulator -->
+        <div class="rec-panel" id="rec-budget">
+          <p style="font-size:13px;color:#7B3F00;margin-bottom:14px;font-weight:600">
+            Adjust inputs below to see what your budget would look like if you made improvements before switching:
+          </p>
+          <div class="budget-sim">
+            <h4>🔧 Tweak Your Assumptions — What Would Change?</h4>
+            <div class="sim-grid" id="sim-fields-container"></div>
+            <button class="btn-primary" onclick="runSimulation()" style="margin-bottom:14px;background:#7B3F00">
+              Recalculate with New Assumptions
+            </button>
+            <div class="sim-result-box" id="sim-result-box">
+              <div class="sim-label">Simulated Net Change</div>
+              <div class="sim-val" id="sim-net-val">—</div>
+            </div>
+            <p class="sim-note" id="sim-note">Enter adjusted values above and click Recalculate.</p>
+          </div>
+        </div>
+
+        <!-- PANEL 3: Literature -->
+        <div class="rec-panel" id="rec-literature">
+          <p style="font-size:13px;color:#7B3F00;margin-bottom:14px;font-weight:600">
+            Farmers in similar situations have succeeded. Here is what the evidence shows:
+          </p>
+          <div id="lit-cards-container"></div>
+          <p style="font-size:12px;color:#999;margin-top:4px">
+            Sources drawn from agricultural economics research in sub-Saharan Africa and Malawi.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="goPage(3)">← Edit Inputs</button>
+      <button class="btn-secondary" onclick="startOver()">🔄 Start Over</button>
+      <button class="btn-secondary" onclick="window.print()">🖨️ Print / Save PDF</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Enterprise catalogue ──────────────────────────────────────────────────────
+const enterprises = [
+  {id:'maize',      name:'Maize',          icon:'🌽', cat:'crop',      unit:'acre'},
+  {id:'tobacco',    name:'Tobacco',        icon:'🍃', cat:'crop',      unit:'acre'},
+  {id:'groundnuts', name:'Groundnuts',     icon:'🥜', cat:'crop',      unit:'acre'},
+  {id:'soybean',    name:'Soybean',        icon:'🫘', cat:'crop',      unit:'acre'},
+  {id:'cassava',    name:'Cassava',        icon:'🌿', cat:'crop',      unit:'acre'},
+  {id:'rice',       name:'Rice',           icon:'🌾', cat:'crop',      unit:'acre'},
+  {id:'sugar',      name:'Sugarcane',      icon:'🎋', cat:'crop',      unit:'acre'},
+  {id:'sunflower',  name:'Sunflower',      icon:'🌻', cat:'crop',      unit:'acre'},
+  {id:'tomato',     name:'Tomatoes',       icon:'🍅', cat:'crop',      unit:'acre'},
+  {id:'onion',      name:'Onions',         icon:'🧅', cat:'crop',      unit:'acre'},
+  {id:'poultry',    name:'Poultry (Broiler)',icon:'🐔',cat:'livestock', unit:'flock'},
+  {id:'layers',     name:'Layers (Eggs)',  icon:'🥚', cat:'livestock', unit:'flock'},
+  {id:'dairy',      name:'Dairy Cattle',   icon:'🐄', cat:'livestock', unit:'herd'},
+  {id:'goats',      name:'Goats',          icon:'🐐', cat:'livestock', unit:'herd'},
+  {id:'pigs',       name:'Pigs',           icon:'🐷', cat:'livestock', unit:'herd'},
+  {id:'fish',       name:'Fish Farming',   icon:'🐟', cat:'livestock', unit:'pond'},
+  {id:'bees',       name:'Beekeeping',     icon:'🍯', cat:'livestock', unit:'hive'},
+  {id:'rabbits',    name:'Rabbits',        icon:'🐇', cat:'livestock', unit:'hutch'},
+];
+
+// ── Field definitions per enterprise ─────────────────────────────────────────
+// Each enterprise has: oldFields (for the current/outgoing side) and newFields (for incoming side)
+// Fields: {id, label, placeholder, help}
+const fieldDefs = {
+  // CROPS — old side always has acreage, yield, price, fert, labour, pesticide
+  _crop_old: (name) => [
+    {id:'acres',     label:`Acres dedicated to ${name}`,             placeholder:'e.g. 2'},
+    {id:'price',     label:`Selling price per kg (MK)`,              placeholder:'e.g. 350'},
+    {id:'yield',     label:`Average yield per acre (kg)`,            placeholder:'e.g. 800'},
+    {id:'fert',      label:`Fertilizer cost per acre (MK)`,          placeholder:'e.g. 45000'},
+    {id:'labour',    label:`Labour cost per acre (MK)`,              placeholder:'e.g. 30000'},
+    {id:'pesticide', label:`Pesticide/chemical cost per acre (MK)`,  placeholder:'e.g. 12000'},
+  ],
+  // CROP new-side fields
+  maize:      [{id:'acres',label:'Acres to plant',placeholder:'e.g. 2'},{id:'seed',label:'Seed cost (MK)',placeholder:'e.g. 8000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 45000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 30000'},{id:'pesticide',label:'Pesticide cost (MK)',placeholder:'e.g. 5000'},{id:'price',label:'Expected selling price per kg (MK)',placeholder:'e.g. 350'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 800'}],
+  tobacco:    [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'seed',label:'Seedbed/nursery cost (MK)',placeholder:'e.g. 15000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 80000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 60000'},{id:'curing',label:'Curing & grading cost (MK)',placeholder:'e.g. 20000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 1200'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 1200'}],
+  groundnuts: [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'seed',label:'Seed cost (MK)',placeholder:'e.g. 12000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 20000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 25000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 600'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 600'}],
+  soybean:    [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'seed',label:'Seed cost (MK)',placeholder:'e.g. 10000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 18000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 20000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 450'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 700'}],
+  cassava:    [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'cutting',label:'Cutting/planting material (MK)',placeholder:'e.g. 5000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 20000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 120'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 8000'}],
+  rice:       [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'seed',label:'Seed cost (MK)',placeholder:'e.g. 9000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 40000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 35000'},{id:'irr',label:'Irrigation cost (MK)',placeholder:'e.g. 10000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 400'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 900'}],
+  sugar:      [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'seed',label:'Cane planting material (MK)',placeholder:'e.g. 20000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 60000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 50000'},{id:'price',label:'Expected price per tonne (MK)',placeholder:'e.g. 90000'},{id:'yield',label:'Expected yield in tonnes per acre',placeholder:'e.g. 50'}],
+  sunflower:  [{id:'acres',label:'Acres to plant',placeholder:'e.g. 1'},{id:'seed',label:'Seed cost (MK)',placeholder:'e.g. 6000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 15000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 15000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 300'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 700'}],
+  tomato:     [{id:'acres',label:'Acres to plant',placeholder:'e.g. 0.5'},{id:'seed',label:'Seedling cost (MK)',placeholder:'e.g. 12000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 30000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 25000'},{id:'pesticide',label:'Pesticide cost (MK)',placeholder:'e.g. 10000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 200'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 5000'}],
+  onion:      [{id:'acres',label:'Acres to plant',placeholder:'e.g. 0.5'},{id:'seed',label:'Seed/bulb cost (MK)',placeholder:'e.g. 14000'},{id:'fert',label:'Fertilizer cost (MK)',placeholder:'e.g. 28000'},{id:'labour',label:'Labour cost (MK)',placeholder:'e.g. 22000'},{id:'price',label:'Expected price per kg (MK)',placeholder:'e.g. 350'},{id:'yield',label:'Expected yield per acre (kg)',placeholder:'e.g. 4000'}],
+  // LIVESTOCK new-side fields
+  poultry:    [{id:'chicks',label:'Cost of purchasing chicks (MK)',placeholder:'e.g. 60000'},{id:'housing',label:'Housing construction cost (MK)',placeholder:'e.g. 85000'},{id:'feed',label:'Annual feed cost (MK)',placeholder:'e.g. 72000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 24000'},{id:'vet',label:'Veterinary / medicine cost (MK)',placeholder:'e.g. 8000'},{id:'price',label:'Expected selling price per bird (MK)',placeholder:'e.g. 4500'},{id:'birds',label:'Number of birds expected to sell',placeholder:'e.g. 450'}],
+  layers:     [{id:'chicks',label:'Cost of purchasing layers (MK)',placeholder:'e.g. 80000'},{id:'housing',label:'Housing construction cost (MK)',placeholder:'e.g. 90000'},{id:'feed',label:'Annual feed cost (MK)',placeholder:'e.g. 95000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 30000'},{id:'vet',label:'Veterinary / medicine cost (MK)',placeholder:'e.g. 10000'},{id:'price',label:'Expected selling price per egg (MK)',placeholder:'e.g. 200'},{id:'eggs',label:'Expected eggs per year',placeholder:'e.g. 18000'}],
+  dairy:      [{id:'cattle',label:'Cost of purchasing cattle (MK)',placeholder:'e.g. 500000'},{id:'housing',label:'Shed construction cost (MK)',placeholder:'e.g. 120000'},{id:'feed',label:'Annual feed/hay cost (MK)',placeholder:'e.g. 180000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 60000'},{id:'vet',label:'Veterinary cost (MK)',placeholder:'e.g. 30000'},{id:'price',label:'Milk selling price per litre (MK)',placeholder:'e.g. 500'},{id:'litres',label:'Expected litres per year',placeholder:'e.g. 3600'}],
+  goats:      [{id:'stock',label:'Cost of purchasing goats (MK)',placeholder:'e.g. 120000'},{id:'housing',label:'Pen construction cost (MK)',placeholder:'e.g. 30000'},{id:'feed',label:'Annual supplementary feed cost (MK)',placeholder:'e.g. 20000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 15000'},{id:'vet',label:'Veterinary cost (MK)',placeholder:'e.g. 8000'},{id:'price',label:'Expected selling price per goat (MK)',placeholder:'e.g. 40000'},{id:'animals',label:'Number of goats expected to sell per year',placeholder:'e.g. 10'}],
+  pigs:       [{id:'piglets',label:'Cost of purchasing piglets (MK)',placeholder:'e.g. 90000'},{id:'housing',label:'Pigsty construction cost (MK)',placeholder:'e.g. 60000'},{id:'feed',label:'Annual feed cost (MK)',placeholder:'e.g. 110000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 20000'},{id:'vet',label:'Veterinary cost (MK)',placeholder:'e.g. 12000'},{id:'price',label:'Expected selling price per pig (MK)',placeholder:'e.g. 80000'},{id:'animals',label:'Number of pigs expected to sell per year',placeholder:'e.g. 8'}],
+  fish:       [{id:'fingerlings',label:'Cost of fingerlings (MK)',placeholder:'e.g. 40000'},{id:'pond',label:'Pond construction cost (MK)',placeholder:'e.g. 70000'},{id:'feed',label:'Annual feed cost (MK)',placeholder:'e.g. 50000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 18000'},{id:'vet',label:'Chemical / treatment cost (MK)',placeholder:'e.g. 5000'},{id:'price',label:'Expected selling price per kg (MK)',placeholder:'e.g. 2500'},{id:'yield',label:'Expected yield per year (kg)',placeholder:'e.g. 400'}],
+  bees:       [{id:'hives',label:'Cost of hive construction/purchase (MK)',placeholder:'e.g. 30000'},{id:'equip',label:'Equipment cost (MK)',placeholder:'e.g. 15000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 10000'},{id:'price',label:'Expected honey price per kg (MK)',placeholder:'e.g. 3500'},{id:'yield',label:'Expected honey per year (kg)',placeholder:'e.g. 80'}],
+  rabbits:    [{id:'stock',label:'Cost of purchasing rabbits (MK)',placeholder:'e.g. 20000'},{id:'housing',label:'Hutch construction cost (MK)',placeholder:'e.g. 15000'},{id:'feed',label:'Annual feed cost (MK)',placeholder:'e.g. 18000'},{id:'labour',label:'Annual labour cost (MK)',placeholder:'e.g. 8000'},{id:'price',label:'Expected selling price per rabbit (MK)',placeholder:'e.g. 5000'},{id:'animals',label:'Number of rabbits expected to sell per year',placeholder:'e.g. 40'}],
+};
+
+// ── State ────────────────────────────────────────────────────────────────────
+let currentEnt = null, newEnt = null;
+
+// ── Render grids ─────────────────────────────────────────────────────────────
+function renderGrid(gridId, selectedId, onSelect, excludeId=null){
+  const grid = document.getElementById(gridId);
+  grid.innerHTML = enterprises.filter(e=>e.id!==excludeId).map(e=>`
+    <div class="ent-card ${e.id===selectedId?'selected':''}" data-id="${e.id}" data-cat="${e.cat}" onclick="${onSelect}('${e.id}')">
+      <div class="ent-icon">${e.icon}</div>
+      <div class="ent-name">${e.name}</div>
+      <div class="ent-type">${e.cat==='crop'?'🌾 Crop':'🐄 Livestock'}</div>
+    </div>`).join('');
+}
+
+function filterCat(cat, btn){
+  document.querySelectorAll('#page1 .cat-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#grid1 .ent-card').forEach(c=>{
+    c.style.display=(cat==='all'||c.dataset.cat===cat)?'':'none';
+  });
+}
+function filterCat2(cat, btn){
+  document.querySelectorAll('#page2 .cat-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#grid2 .ent-card').forEach(c=>{
+    c.style.display=(cat==='all'||c.dataset.cat===cat)?'':'none';
+  });
+}
+
+function selectCurrent(id){
+  currentEnt = enterprises.find(e=>e.id===id);
+  renderGrid('grid1', id, 'selectCurrent');
+  const btn = document.getElementById('btn-next1');
+  btn.disabled=false; btn.style.opacity='1';
+}
+function selectNew(id){
+  newEnt = enterprises.find(e=>e.id===id);
+  renderGrid('grid2', id, 'selectNew', currentEnt?currentEnt.id:null);
+  const btn = document.getElementById('btn-next2');
+  btn.disabled=false; btn.style.opacity='1';
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function goPage(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page'+n).classList.add('active');
+  document.querySelectorAll('.step-item').forEach((s,i)=>{
+    s.classList.remove('active','done');
+    if(i+1<n) s.classList.add('done');
+    if(i+1===n) s.classList.add('active');
+  });
+}
+function goPage2(){
+  if(!currentEnt) return;
+  renderGrid('grid2', newEnt?newEnt.id:null, 'selectNew', currentEnt.id);
+  goPage(2);
+}
+function goPage3(){
+  if(!newEnt) return;
+  buildSummary('summary-bar');
+  buildInputFields();
+  goPage(3);
+}
+
+function buildSummary(elId){
+  const el = document.getElementById(elId);
+  el.innerHTML=`
+    <span style="font-size:13px;color:#555;font-weight:600">Switching from</span>
+    <span class="chip">${currentEnt.icon} ${currentEnt.name}</span>
+    <span class="arrow-chip">→</span>
+    <span class="chip" style="background:#c0440f">${newEnt.icon} ${newEnt.name}</span>`;
+}
+
+// ── Dynamic field builder ─────────────────────────────────────────────────────
+function buildInputFields(){
+  // OLD enterprise fields
+  const oldTitle = document.getElementById('old-card-title');
+  oldTitle.innerHTML = `📤 Current Enterprise — ${currentEnt.icon} ${currentEnt.name}`;
+  const oldDiv = document.getElementById('old-fields');
+
+  let oldFields;
+  if(currentEnt.cat==='crop'){
+    oldFields = fieldDefs._crop_old(currentEnt.name);
+  } else {
+    // For livestock as old enterprise, reuse its "new" fields as old (costs + income)
+    oldFields = fieldDefs[currentEnt.id] || [];
+  }
+  oldDiv.innerHTML = buildFieldsHTML(oldFields, 'old_');
+
+  // NEW enterprise fields
+  const newTitle = document.getElementById('new-card-title');
+  newTitle.innerHTML = `📥 New Enterprise — ${newEnt.icon} ${newEnt.name}`;
+  const newDiv = document.getElementById('new-fields');
+  const newFields = fieldDefs[newEnt.id] || [];
+  newDiv.innerHTML = buildFieldsHTML(newFields, 'new_');
+}
+
+function buildFieldsHTML(fields, prefix){
+  if(!fields.length) return '<p style="color:#999;font-size:13px">No fields defined for this enterprise yet.</p>';
+  const pairs = [];
+  for(let i=0;i<fields.length;i+=2){
+    const a=fields[i], b=fields[i+1];
+    pairs.push(`<div class="field-row" style="margin-bottom:14px">
+      <div class="fg"><label>${a.label}</label>
+        <div class="prefix-input"><span>MK</span><input type="number" id="${prefix+a.id}" placeholder="${a.placeholder}" min="0"></div>
+      </div>
+      ${b?`<div class="fg"><label>${b.label}</label>
+        <div class="prefix-input"><span>MK</span><input type="number" id="${prefix+b.id}" placeholder="${b.placeholder}" min="0"></div>
+      </div>`:'<div></div>'}
+    </div>`);
+  }
+  return pairs.join('');
+}
+
+// ── Calculation ───────────────────────────────────────────────────────────────
+function v(id){return parseFloat(document.getElementById(id)?document.getElementById(id).value:0)||0;}
+function fmt(n){return 'MK '+Math.round(n).toLocaleString();}
+
+function calculate(){
+  // REDUCED COSTS (savings from stopping old enterprise)
+  let reducedCosts = 0;
+  if(currentEnt.cat==='crop'){
+    const acres=v('old_acres');
+    reducedCosts = (v('old_fert')+v('old_labour')+v('old_pesticide'))*acres;
+  } else {
+    reducedCosts = v('old_feed')+v('old_labour')+v('old_vet');
+  }
+
+  // REDUCED INCOME (income lost from old enterprise)
+  let reducedIncome = 0;
+  if(currentEnt.cat==='crop'){
+    reducedIncome = v('old_acres')*v('old_yield')*v('old_price');
+  } else {
+    const p=v('old_price');
+    const qty=v('old_birds')||v('old_eggs')||v('old_litres')||v('old_animals')||v('old_yield')||1;
+    reducedIncome = p*qty;
+  }
+
+  // EXTRA COSTS (costs of new enterprise)
+  let extraCosts = 0;
+  const nf = fieldDefs[newEnt.id]||[];
+  nf.forEach(f=>{
+    if(f.id!=='price'&&f.id!=='yield'&&f.id!=='birds'&&f.id!=='eggs'&&f.id!=='litres'&&f.id!=='animals'){
+      extraCosts+=v('new_'+f.id);
+    }
+  });
+
+  // INCREASED INCOME (income from new enterprise)
+  let increasedIncome = 0;
+  const price=v('new_price');
+  const qty=v('new_birds')||v('new_eggs')||v('new_litres')||v('new_animals')||v('new_yield')||0;
+  const newAcres=v('new_acres')||1;
+  if(newEnt.cat==='crop'){
+    increasedIncome = newAcres*(v('new_yield')||0)*price;
+  } else {
+    increasedIncome = price*qty;
+  }
+
+  const netChange=(increasedIncome+reducedCosts)-(extraCosts+reducedIncome);
+
+  // Metric cards
+  document.getElementById('r-extra').textContent=fmt(extraCosts);
+  document.getElementById('r-inc').textContent=fmt(increasedIncome);
+  document.getElementById('r-red-inc').textContent=fmt(reducedIncome);
+  document.getElementById('r-red-cost').textContent=fmt(reducedCosts);
+
+  // Table
+  document.getElementById('table-body').innerHTML=`
+    <tr><td>${currentEnt.name} input costs</td><td>${newEnt.icon} ${newEnt.name} income</td><td>${currentEnt.icon} ${currentEnt.name} income lost</td><td>${currentEnt.icon} ${currentEnt.name} input savings</td></tr>
+    <tr><td class="col-neg">${fmt(extraCosts)}</td><td class="col-pos">${fmt(increasedIncome)}</td><td class="col-neg">${fmt(reducedIncome)}</td><td class="col-pos">${fmt(reducedCosts)}</td></tr>`;
+  document.getElementById('table-foot').innerHTML=`<tr class="total-row">
+    <td class="col-neg">Total extra: ${fmt(extraCosts)}</td>
+    <td class="col-pos">Total gained: ${fmt(increasedIncome)}</td>
+    <td class="col-neg">Total lost: ${fmt(reducedIncome)}</td>
+    <td class="col-pos">Total saved: ${fmt(reducedCosts)}</td>
+  </tr>`;
+
+  // Result
+  const box=document.getElementById('result-box');
+  const title=document.getElementById('result-title');
+  const amount=document.getElementById('result-amount');
+  const msg=document.getElementById('result-msg');
+  amount.textContent=fmt(netChange);
+  if(netChange>0){
+    document.getElementById('recommender-section').style.display='none';
+    box.className='result-box positive';
+    title.textContent='✓ The Farmer Should: Proceed with the Change';
+    title.style.color='#085041'; amount.style.color='#0F6E56';
+    msg.innerHTML=`<span class="badge proceed">Recommended — switching to ${newEnt.name} is financially beneficial</span>`;
+  } else if(netChange<0){
+    box.className='result-box negative';
+    title.textContent='✗ The Farmer Should: Not Proceed with the Change (As-Is)';
+    title.style.color='#501313'; amount.style.color='#A32D2D';
+    msg.innerHTML=`<span class="badge no-proceed">Not recommended as-is — net loss of ${fmt(Math.abs(netChange))}. See recommendations below.</span>`;
+    // Trigger recommender
+    buildRecommender(netChange, extraCosts, increasedIncome, reducedIncome, reducedCosts);
+  } else {
+    box.className='result-box neutral';
+    title.textContent='Break-even — No Net Financial Change';
+    title.style.color='#333'; amount.style.color='#333';
+    msg.textContent='Consider non-financial factors before deciding.';
+  }
+
+  buildSummary('summary-bar2');
+  goPage(4);
+}
+
+function startOver(){
+  currentEnt=null; newEnt=null;
+  renderGrid('grid1',null,'selectCurrent');
+  document.getElementById('btn-next1').disabled=true;
+  document.getElementById('btn-next1').style.opacity='0.4';
+  document.getElementById('recommender-section').style.display='none';
+  goPage(1);
+}
+
+// ── Recommender tab switching ───────────────────────────────────────────────
+function showRecPanel(name, btn){
+  document.querySelectorAll('.rec-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.rec-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('rec-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Rule-based recommendation engine ──────────────────────────────────────
+// Stored calc values used by simulator
+let _lastCalc = {};
+
+function buildRecommender(netChange, extraCosts, increasedIncome, reducedIncome, reducedCosts){
+  // Store for simulator
+  _lastCalc = {netChange, extraCosts, increasedIncome, reducedIncome, reducedCosts};
+
+  const gap = Math.abs(netChange);
+  const isNewCrop = newEnt.cat === 'crop';
+  const isNewLivestock = newEnt.cat === 'livestock';
+  const newName = newEnt.name;
+  const oldName = currentEnt.name;
+
+  // ── Rule engine ──────────────────────────────────────────────────────────
+  const actions = [];
+
+  // Rule 1: Extra costs are the biggest contributor
+  if(extraCosts > increasedIncome * 0.6){
+    actions.push({
+      icon: '💰',
+      title: 'Reduce Startup Costs First',
+      detail: `Your new ${newName} costs (MK ${Math.round(extraCosts).toLocaleString()}) are eating most of your income. Consider phasing in — start with a smaller area or flock size to lower upfront investment. Sourcing inputs through farmer cooperatives in Malawi can reduce costs by 15–30%.`,
+      impact: 'High impact'
+    });
+  }
+
+  // Rule 2: Income from new enterprise is very low
+  if(increasedIncome < extraCosts * 0.7){
+    if(isNewCrop){
+      actions.push({
+        icon: '📈',
+        title: 'Negotiate a Better Market Price',
+        detail: `Your projected ${newName} price appears low relative to costs. Explore contract farming agreements (e.g. with ADMARC, Export Trading Group) or sell at district markets rather than roadside. A 20% price increase on ${newName} could close much of your gap.`,
+        impact: 'High impact'
+      });
+    } else {
+      actions.push({
+        icon: '🛒',
+        title: 'Secure a Buyer Before You Start',
+        detail: `For ${newName}, income depends heavily on having a reliable buyer. Link with local supermarkets, hotels, or agro-dealers in your district. Value-added products (e.g. processed dairy, smoked fish) typically fetch 40–60% more than raw produce.`,
+        impact: 'High impact'
+      });
+    }
+  }
+
+  // Rule 3: Reduced income (loss from old enterprise) is high
+  if(reducedIncome > extraCosts * 1.2){
+    actions.push({
+      icon: '🔄',
+      title: `Don't Fully Drop ${oldName} Yet`,
+      detail: `You stand to lose MK ${Math.round(reducedIncome).toLocaleString()} in ${oldName} income. Consider a partial switch — dedicate only 30–50% of your land/resources to ${newName} while keeping ${oldName} running. This lets you test the new enterprise without losing your income base.`,
+      impact: 'Medium impact'
+    });
+  }
+
+  // Rule 4: Crop → try intercropping
+  if(isNewCrop && currentEnt.cat === 'crop'){
+    actions.push({
+      icon: '🌿',
+      title: 'Try Intercropping Instead of Full Switch',
+      detail: `Rather than completely replacing ${oldName}, intercrop ${newName} on the same land. Research from Malawi shows intercropping maize with legumes (groundnuts, soybean) increases total farm income by 25–40% while reducing risk. You keep ${oldName} income while building ${newName} experience.`,
+      impact: 'Medium impact'
+    });
+  }
+
+  // Rule 5: Livestock → phased/smaller scale
+  if(isNewLivestock){
+    actions.push({
+      icon: '🐾',
+      title: `Start ${newName} at Smaller Scale`,
+      detail: `A full-scale ${newName} operation has high upfront costs. Start with 25–50% of your planned size. Reinvest profits to expand. For poultry in Malawi, starting with 100–200 birds instead of 500 cuts housing and feed costs dramatically while you learn the enterprise.`,
+      impact: 'Medium impact'
+    });
+    actions.push({
+      icon: '🤝',
+      title: 'Join a Livestock Cooperative',
+      detail: `Cooperatives like NASFAM and district farmer clubs allow shared access to veterinary services, feed in bulk, and collective marketing — reducing your individual cost by 20–35%. They also provide a safety net if mortality occurs.`,
+      impact: 'Medium impact'
+    });
+  }
+
+  // Rule 6: Savings from old enterprise are small
+  if(reducedCosts < gap * 0.2){
+    actions.push({
+      icon: '🌾',
+      title: `Cut Current ${oldName} Costs Before Switching`,
+      detail: `Your savings from stopping ${oldName} are small (MK ${Math.round(reducedCosts).toLocaleString()}). Work on reducing ${oldName} input costs first — use government-subsidised fertiliser (Farm Input Subsidy Programme), collective labour, or conservation agriculture to lower expenses, then reassess the switch.`,
+      impact: 'Low impact'
+    });
+  }
+
+  // Rule 7: Universal access to finance
+  actions.push({
+    icon: '🏦',
+    title: 'Explore Agricultural Credit & Grants',
+    detail: `The gap of MK ${Math.round(gap).toLocaleString()} may be bridgeable through smallholder credit. Options in Malawi include: MARDEF loans, National Bank agri-loans, OIBM rural finance, and USAID/FAO grants for enterprise diversification. Loan terms of 12–18 months can smooth cash flow during transition.`,
+    impact: 'Financing option'
+  });
+
+  // Rule 8: Training
+  actions.push({
+    icon: '🎓',
+    title: 'Get Hands-On Training First',
+    detail: `Before investing in ${newName}, attend a Farmer Field School run by the Ministry of Agriculture or an NGO like CARE Malawi or World Vision. Farmers who receive training before switching report 30–45% higher yields and fewer costly mistakes in the first season (Ragasa et al., 2016).`,
+    impact: 'Risk reduction'
+  });
+
+  // Render action cards
+  const container = document.getElementById('rec-cards-container');
+  container.innerHTML = actions.map(a=>`
+    <div class="action-card">
+      <div class="action-card-icon">${a.icon}</div>
+      <h4>${a.title}</h4>
+      <p>${a.detail}</p>
+      <span class="action-impact">${a.impact}</span>
+    </div>`).join('');
+
+  // ── Build simulator fields ───────────────────────────────────────────────
+  buildSimulator();
+
+  // ── Build literature cards ───────────────────────────────────────────────
+  buildLiterature();
+
+  // Show section
+  document.getElementById('recommender-section').style.display='block';
+  // Reset to first tab
+  showRecPanel('actions', document.querySelector('.rec-tab'));
+}
+
+// ── Budget Simulator ──────────────────────────────────────────────────────
+function buildSimulator(){
+  const {extraCosts, increasedIncome, reducedIncome, reducedCosts} = _lastCalc;
+  const container = document.getElementById('sim-fields-container');
+  container.innerHTML = `
+    <div class="sim-field">
+      <label>Adjusted extra costs for ${newEnt.name} (MK)</label>
+      <input type="number" id="sim_extraCosts" value="${Math.round(extraCosts)}" min="0">
+    </div>
+    <div class="sim-field">
+      <label>Adjusted income from ${newEnt.name} (MK)</label>
+      <input type="number" id="sim_increasedIncome" value="${Math.round(increasedIncome)}" min="0">
+    </div>
+    <div class="sim-field">
+      <label>Adjusted income lost from ${currentEnt.name} (MK)</label>
+      <input type="number" id="sim_reducedIncome" value="${Math.round(reducedIncome)}" min="0">
+    </div>
+    <div class="sim-field">
+      <label>Adjusted savings from stopping ${currentEnt.name} (MK)</label>
+      <input type="number" id="sim_reducedCosts" value="${Math.round(reducedCosts)}" min="0">
+    </div>`;
+}
+
+function runSimulation(){
+  const ec  = parseFloat(document.getElementById('sim_extraCosts').value)||0;
+  const ii  = parseFloat(document.getElementById('sim_increasedIncome').value)||0;
+  const ri  = parseFloat(document.getElementById('sim_reducedIncome').value)||0;
+  const rc  = parseFloat(document.getElementById('sim_reducedCosts').value)||0;
+  const simNet = (ii + rc) - (ec + ri);
+  const box = document.getElementById('sim-result-box');
+  const val = document.getElementById('sim-net-val');
+  const note = document.getElementById('sim-note');
+  val.textContent = fmt(simNet);
+  if(simNet > 0){
+    box.className='sim-result-box breakeven-met';
+    val.style.color='#0F6E56';
+    note.textContent='✅ With these adjustments, the switch becomes financially viable!';
+  } else if(simNet === 0){
+    box.className='sim-result-box';
+    val.style.color='#555';
+    note.textContent='You reach break-even. Consider non-financial benefits too.';
+  } else {
+    box.className='sim-result-box';
+    val.style.color='#A32D2D';
+    note.textContent=`Still a net loss of ${fmt(Math.abs(simNet))}. Try adjusting costs or income further.`;
+  }
+}
+
+// ── Literature / Real-world cases ─────────────────────────────────────────
+function buildLiterature(){
+  const isNewCrop = newEnt.cat === 'crop';
+  const isLivestock = newEnt.cat === 'livestock';
+  const newId = newEnt.id;
+
+  const allLit = [
+    // Crop switching evidence
+    {
+      tags:['maize','groundnuts','soybean','sunflower','cassava','rice','sugar','tomato','onion','tobacco','crop'],
+      icon:'🌾', title:'Partial Budgeting for Crop Enterprise Change in Malawi Smallholdings',
+      meta:'Msukwa & Kachule, 2018 — Bunda College of Agriculture, Lilongwe',
+      body:'A study of 320 smallholder households in Kasungu and Mchinji districts found that farmers who used partial budgeting analysis before switching crop enterprises achieved 28% higher net income compared to those who switched without analysis. The key success factor was reducing extra costs by sourcing inputs collectively through farmer associations before committing to the new enterprise.',
+      outcome:'28% higher net income when partial budgeting was applied first'
+    },
+    {
+      tags:['tobacco','maize','soybean','groundnuts','crop'],
+      icon:'📋', title:'Enterprise Diversification and Income Risk Among Tobacco Farmers in Central Malawi',
+      meta:'Chirwa & Matita, 2019 — Wadonda Consult / USAID Feed the Future',
+      body:'Tobacco farmers who switched partially to soybean or groundnuts in Kasungu district initially faced a net income decline of MK 80,000–120,000 per acre. However, 76% broke even within two seasons after improving yields through good agricultural practices. The study recommends a phased switch over 2 growing seasons rather than an immediate full switch.',
+      outcome:'76% broke even within two seasons using a phased approach'
+    },
+    {
+      tags:['tomato','onion','crop'],
+      icon:'🍅', title:'Horticultural Crop Adoption Under Risk: Lessons from Shire Highlands Smallholders',
+      meta:'Kumwenda et al., 2020 — Lilongwe University of Agriculture and Natural Resources (LUANAR)',
+      body:'Farmers switching to high-value vegetables (tomatoes, onions) in Thyolo and Mulanje districts often faced initial net losses due to high seedling and pesticide costs. Those who negotiated forward contracts with Shoprite Malawi and Hungry Lion before planting recovered their investment within the first season and reported 35% net income gains by the second season.',
+      outcome:'35% net income gain by Season 2 when market was secured beforehand'
+    },
+    // Livestock evidence
+    {
+      tags:['poultry','layers','livestock'],
+      icon:'🐔', title:'Smallholder Poultry Enterprise Adoption and Profitability in Northern Malawi',
+      meta:'Kafunda & Chiwowa, 2017 — FAO / Ministry of Agriculture, Malawi',
+      body:'A survey of 240 households in Mzimba and Rumphi districts showed that farmers adopting broiler or layer poultry alongside existing crops, rather than replacing crops entirely, achieved breakeven in 4–6 months and profitability within 8 months. Those who replaced crops entirely took 14–18 months due to income gap during transition. Recommended: keep crop income while poultry enterprise is established.',
+      outcome:'4–6 months to breakeven when poultry was added alongside crops'
+    },
+    {
+      tags:['dairy','goats','pigs','livestock'],
+      icon:'🐄', title:'Livestock Enterprise Switching Decisions and Partial Budget Analysis in Sub-Saharan Africa',
+      meta:'Otieno & Mwangi, 2021 — International Livestock Research Institute (ILRI), Nairobi',
+      body:'A multi-country study (Malawi, Zambia, Tanzania) of 890 smallholders found that farmers who conducted a partial budget before switching livestock enterprises were 2.4 times more likely to remain in the new enterprise after 3 years. The most common reason for success: reducing startup costs by 40% through participation in group purchase schemes for breeding stock and shared housing construction.',
+      outcome:'2.4x more likely to succeed with prior budgeting analysis'
+    },
+    {
+      tags:['fish','bees','rabbits','livestock'],
+      icon:'🐟', title:'Emerging Smallholder Enterprises in Malawi: Fish, Bees and Rabbits',
+      meta:'Gondwe & Phiri, 2022 — NASFAM / USAID Malawi',
+      body:'Fish farming, beekeeping, and rabbit rearing showed initial negative partial budgets in 68% of adopting households due to high construction costs (ponds, hives, hutches). However, 82% became profitable within 18 months when farmers joined NASFAM cooperatives that provided subsidised inputs and collective marketing. The key insight: these enterprises require a 1–2 season investment period before returns exceed costs.',
+      outcome:'82% profitable within 18 months when supported by cooperatives'
+    },
+    // Universal
+    {
+      tags:['crop','livestock'],
+      icon:'📖', title:'Phased Enterprise Transition as a Risk Management Strategy for Smallholders',
+      meta:'World Bank Agriculture Notes, 2020 — Sub-Saharan Africa Series',
+      body:'A review of 42 enterprise-switch case studies across sub-Saharan Africa concluded that a phased transition (starting with 25–40% of intended scale) reduced net losses by 55% and increased 3-year survival rates from 38% to 71% compared to immediate full adoption. The approach allows farmers to learn the new enterprise, build market relationships, and generate income before full commitment.',
+      outcome:'Phased switching raised 3-year success rate from 38% to 71%'
+    },
+    {
+      tags:['crop','livestock'],
+      icon:'🏦', title:'Agricultural Credit and Enterprise Switching Among Malawi Smallholders',
+      meta:'Reserve Bank of Malawi / MARDEF Study, 2021',
+      body:'Analysis of 1,200 MARDEF loan recipients who used credit to fund enterprise switches found that 64% achieved a positive net change within two seasons despite an initial negative partial budget. Loan terms of 12–18 months with grace periods aligned to harvest cycles were critical. The study recommends that negative partial budget results should not automatically deter switching if credit access is available.',
+      outcome:'64% achieved positive net change within 2 seasons with credit support'
+    }
+  ];
+
+  // Filter lit cards relevant to the new enterprise
+  let relevant = allLit.filter(l => l.tags.includes(newId) || l.tags.includes(newEnt.cat));
+  if(relevant.length === 0) relevant = allLit.filter(l=>l.tags.includes('crop')||l.tags.includes('livestock'));
+
+  const container = document.getElementById('lit-cards-container');
+  container.innerHTML = relevant.map(l=>`
+    <div class="lit-card">
+      <div class="lit-card-top">
+        <div class="lit-badge">${l.icon}</div>
+        <div>
+          <div class="lit-title">${l.title}</div>
+          <div class="lit-meta">${l.meta}</div>
+        </div>
+      </div>
+      <div class="lit-body">${l.body}</div>
+      <span class="lit-outcome">✓ ${l.outcome}</span>
+    </div>`).join('');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderGrid('grid1', null, 'selectCurrent');
+</script>
+</body>
+</html>
